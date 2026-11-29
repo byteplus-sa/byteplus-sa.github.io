@@ -21,25 +21,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Stage both customer docs bases
+      - name: Stage the customer docs site
         shell: bash
         run: |
           set -eu
-          diff -u <(printf '%s\n' seed-mcp seed-mcp-docs) <(find published -mindepth 1 -maxdepth 1 -exec basename {} \; | sort)
+          test "$(find published -mindepth 1 -maxdepth 1 -exec basename {} \;)" = seed-mcp-docs
           test -z "$(find published ! -type f ! -type d -print -quit)"
-          cmp published/seed-mcp/schemas/tools.json published/seed-mcp-docs/schemas/tools.json
           mkdir _site
-          cp -R published/. _site/
+          cp -R published/seed-mcp-docs _site/
           touch _site/.nojekyll
           sed "s/@PUBLICATION_REVISION@/$GITHUB_SHA/g" index.html > _site/index.html
-          for base in seed-mcp seed-mcp-docs; do
-            test -s "_site/$base/index.html"
-            test -s "_site/$base/sitemap-0.xml"
-            test -s "_site/$base/setup/install/index.html"
-            test -s "_site/$base/schemas/tools.json"
-            sed -i "s|</head>|<meta name=\"seed-mcp-pages-revision\" content=\"$GITHUB_SHA\"></head>|" "_site/$base/setup/install/index.html"
-            grep -q "seed-mcp-pages-revision" "_site/$base/setup/install/index.html"
-          done
+          site=_site/seed-mcp-docs
+          test -s "$site/index.html"
+          test -s "$site/sitemap-0.xml"
+          test -s "$site/setup/install/index.html"
+          test -s "$site/schemas/tools.json"
+          sed -i "s|</head>|<meta name=\"seed-mcp-pages-revision\" content=\"$GITHUB_SHA\"></head>|" "$site/setup/install/index.html"
+          grep -q "seed-mcp-pages-revision" "$site/setup/install/index.html"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
           path: _site
