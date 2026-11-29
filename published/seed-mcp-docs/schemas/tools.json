@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "ark_list_models",
-      "description": "List configured models, limits and service enablement without provider calls.\n\nUse exact model_id values for generation. HTTP check_connection=true checks header\npresence and configured image/video endpoint defaults, not upstream authorization or\nlive lineage. Unknown endpoints need verified operator bindings. Explicit create-tool\nmodel arguments override endpoint headers. Default discovery is static and anonymous.\nThe client secret is optional. Seed TTS is listed on HTTP, or on stdio with a speech key.\nSeed Audio scene generation appears in services, not models: use seed_audio_generate.\nkind filters models only. enabled means registered, not account access or valid keys.\nFor image/video preflight omit kind to check both; audio and stdio checks are rejected.",
+      "description": "List configured models, limits and service enablement without provider calls.\n\nUse exact model_id values for generation. HTTP lists public capability profiles only;\nprivate endpoint IDs belong in request headers and never appear in discovery.\ncheck_connection=true checks header presence, not authorization or endpoint lineage.\nA create-tool model selects a profile and requires its matching endpoint header.\nDefault discovery is static and anonymous. The client secret is optional.\nSeed TTS is listed on HTTP, or on stdio with a speech key.\nSeed Audio scene generation appears in services, not models: use seed_audio_generate.\nkind filters models only. enabled means registered, not account access or valid keys.\nFor image/video preflight omit kind to check both; audio and stdio checks are rejected.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -29,7 +29,7 @@
               },
               "check_connection": {
                 "default": false,
-                "description": "HTTP-only configuration check: ModelArk key/client-secret presence and exact endpoint bindings; no provider calls or authentication proof. Image/video kind checks that route; omitted kind checks both. Audio checks are not supported.",
+                "description": "HTTP-only check of ModelArk key/client-secret and private endpoint header presence; no authentication or lineage proof. Checks supplied profiles for each requested kind, or reports its missing default endpoint. Audio checks are not supported.",
                 "type": "boolean"
               }
             },
@@ -49,7 +49,7 @@
               "description": "One configured model binding.",
               "properties": {
                 "model_id": {
-                  "description": "Configured model ID; pass as `model` when the tool supports selection.",
+                  "description": "Public HTTP profile or configured stdio ID; pass as the tool's `model`.",
                   "title": "Model Id",
                   "type": "string"
                 },
@@ -69,7 +69,7 @@
                   "type": "string"
                 },
                 "is_default": {
-                  "description": "Server default, independent of HTTP endpoint-header overrides.",
+                  "description": "Default capability profile (HTTP) or configured default model (stdio).",
                   "title": "Is Default",
                   "type": "boolean"
                 },
@@ -482,9 +482,9 @@
                     "type": "array"
                   },
                   "routes": {
-                    "description": "Endpoint header or server-default checks for the requested image/video kinds.",
+                    "description": "Supplied profiles per requested kind, or that kind's missing default header.",
                     "items": {
-                      "description": "An exact configured image/video route, never an inference about an unknown endpoint.",
+                      "description": "Header presence for a declared profile, without revealing or verifying an endpoint.",
                       "properties": {
                         "tool": {
                           "description": "Image or video create tool checked.",
@@ -496,16 +496,16 @@
                           "type": "string"
                         },
                         "source": {
-                          "description": "Whether the default selection came from its endpoint header or server settings.",
+                          "description": "Whether this request supplies the profile's endpoint header; no shared fallback.",
                           "enum": [
                             "request_header",
-                            "server_default"
+                            "missing_header"
                           ],
                           "title": "Source",
                           "type": "string"
                         },
                         "configured": {
-                          "description": "Whether this exact ID is bound to the selected product.",
+                          "description": "Whether this request supplies the required endpoint header.",
                           "title": "Configured",
                           "type": "boolean"
                         },
@@ -519,7 +519,7 @@
                             }
                           ],
                           "default": null,
-                          "description": "Configured model/endpoint ID; null for unknown selections, which are not echoed.",
+                          "description": "Public capability profile ID, never the customer endpoint value.",
                           "title": "Model Id"
                         },
                         "family": {
@@ -532,13 +532,13 @@
                             }
                           ],
                           "default": null,
-                          "description": "Operator-configured model family; null for unknown selections.",
+                          "description": "Declared capability family, not verified provider lineage.",
                           "title": "Family"
                         },
                         "issue": {
                           "anyOf": [
                             {
-                              "const": "endpoint_not_configured",
+                              "const": "missing_endpoint",
                               "type": "string"
                             },
                             {
@@ -546,20 +546,33 @@
                             }
                           ],
                           "default": null,
-                          "description": "endpoint_not_configured when operator verification/binding is needed.",
+                          "description": "missing_endpoint when the required request header is absent.",
                           "title": "Issue"
+                        },
+                        "endpoint_header": {
+                          "description": "Private endpoint header name required for this profile.",
+                          "title": "Endpoint Header",
+                          "type": "string"
                         }
                       },
                       "required": [
                         "tool",
                         "source",
-                        "configured"
+                        "configured",
+                        "endpoint_header"
                       ],
                       "title": "EndpointSelectionCheck",
                       "type": "object"
                     },
                     "title": "Routes",
                     "type": "array"
+                  },
+                  "lineage_verified": {
+                    "const": false,
+                    "default": false,
+                    "description": "Always false: endpoint model/version is caller-declared, not verified.",
+                    "title": "Lineage Verified",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -590,7 +603,7 @@
     },
     {
       "name": "seedream_generate_image",
-      "description": "Generate or edit images with Seedream 5.5; no OCR or layer decomposition.\n\nChoose bindings/limits with ark_list_models(kind='image'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nimages supplies references; point/bbox targets the first image. Transparent output\nrequires PNG; for 4K UHD use size='3840x2160', not '4K'.\ndry_run=true returns a redacted preview and built-in estimate, not provider validation.\nOtherwise waits for images: one call returns artifacts/item_errors; variations > 1\nreturns summary/generations. Inspect per-item errors even on MCP success.\nDownload temporary URLs before 24-hour expiry. HTTP requires persist=false; stdio\npersist=true requests storage and is required for output_path. Check artifact\npersistence_error/export_error and review images visually.\nErrors may be text-only: check isError first. Retain request IDs and never\nautomatically regenerate uncertain or already billed work after delivery failure.",
+      "description": "Generate or edit images with Seedream 5.5; no OCR or layer decomposition.\n\nChoose profiles/limits with ark_list_models(kind='image'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires your private X-ModelArk-Seedream-55-Endpoint. The 5.5 profile\nis caller-declared, not verified lineage; there is no shared endpoint fallback.\nimages supplies references; point/bbox targets the first image. Transparent output\nrequires PNG; for 4K UHD use size='3840x2160', not '4K'.\ndry_run=true returns a redacted preview and built-in estimate, not provider validation.\nOtherwise waits for images: one call returns artifacts/item_errors; variations > 1\nreturns summary/generations. Inspect per-item errors even on MCP success.\nDownload temporary URLs before 24-hour expiry. HTTP requires persist=false; stdio\npersist=true requests storage and is required for output_path. Check artifact\npersistence_error/export_error and review images visually.\nErrors may be text-only: check isError first. Retain request IDs and never\nautomatically regenerate uncertain or already billed work after delivery failure.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -764,7 +777,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Exact Seedream 5.5 model/endpoint from ark_list_models(kind='image'). Omitted: HTTP endpoint header then server default; explicit model wins."
+                "description": "Exact Seedream 5.5 model ID from ark_list_models(kind='image'); default if omitted. HTTP selects a public capability profile; supply your private endpoint only in X-ModelArk-Seedream-55-Endpoint. Stdio also accepts configured verified endpoint IDs."
               },
               "size": {
                 "anyOf": [
@@ -965,7 +978,7 @@
             "type": "string"
           },
           "model": {
-            "description": "Resolved model or endpoint ID, including for dry runs.",
+            "description": "Public HTTP capability profile or resolved stdio model ID, including dry runs.",
             "title": "Model",
             "type": "string"
           },
@@ -2074,7 +2087,7 @@
                 "description": "What a dry run would have submitted.",
                 "properties": {
                   "requests": {
-                    "description": "Provider request bodies that would be sent, one per variation. Reference image URLs are reduced to scheme and host, inline Base64 to its size, and safety_identifier redacted.",
+                    "description": "Provider request bodies that would be sent, one per variation. Reference image URLs are reduced to scheme and host, inline Base64 to its size, and safety_identifier redacted. HTTP model values are public profiles, replaced by the private endpoint only at dispatch; its lineage is not verified.",
                     "items": {
                       "additionalProperties": {},
                       "type": "object"
@@ -2120,7 +2133,7 @@
     },
     {
       "name": "seedance_create_task",
-      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nUse text/media, 2.5 reference/edit/extend, or regular 2.5 Draft preview then final.\nRegular 2.5 accepts 4K locally; verify provider support. Flash is 480p/720p, no Draft.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.",
+      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires X-ModelArk-Seedance-25-Endpoint for regular 2.5 or\nX-ModelArk-Seedance-25-Flash-Endpoint for Flash. The header declares the profile,\nnot verified endpoint lineage; there is no shared endpoint fallback.\nUse text/media, 2.5 reference/edit/extend, or regular 2.5 Draft preview then final.\nRegular 2.5 accepts 4K locally; verify provider support. Flash is 480p/720p, no Draft.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2364,7 +2377,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Exact model/endpoint from ark_list_models(kind='video'). Omitted: HTTP endpoint header then server default. With draft_task_id, omit to reuse its model."
+                "description": "Exact model ID from ark_list_models(kind='video'); default if omitted. HTTP selects a public capability profile, never an endpoint ID; its private endpoint header is required, including for Draft promotion. Stdio may reuse the Draft's model."
               },
               "resolution": {
                 "anyOf": [
@@ -2596,12 +2609,12 @@
         "description": "Dry-run preview or submission outcomes; does not report video completion.",
         "properties": {
           "model": {
-            "description": "Resolved model ID.",
+            "description": "Public HTTP capability profile or resolved stdio model ID.",
             "title": "Model",
             "type": "string"
           },
           "family": {
-            "description": "Resolved model family.",
+            "description": "Selected model family; HTTP endpoint lineage is not verified.",
             "title": "Family",
             "type": "string"
           },
@@ -2761,7 +2774,7 @@
                 "description": "What a dry run would have submitted.",
                 "properties": {
                   "requests": {
-                    "description": "Provider request bodies that would be sent, one per variation. HTTPS media URLs are reduced to scheme and host, inline Base64 data to its size, and asset:// references are kept.",
+                    "description": "Provider request bodies that would be sent, one per variation. HTTPS media URLs are reduced to scheme and host, inline Base64 data to its size, and asset:// references are kept. HTTP model values are public profiles, replaced by the private endpoint only at dispatch; the endpoint's lineage is not verified.",
                     "items": {
                       "additionalProperties": {},
                       "type": "object"
@@ -3901,7 +3914,7 @@
     },
     {
       "name": "gen_task_cancel_or_delete",
-      "description": "Cancel a queued Seedance task or permanently delete a succeeded/failed/expired record.\n\nNeither operation is allowed for running or cancelled tasks. Get current status\nwith gen_task_get and obtain user authorization first. expected_status is checked\nbefore DELETE, but cannot prevent a provider-side race.\nCancelled tasks cannot resume. Save outputs before deletion: gen_task_get cannot\nretrieve a deleted record. HTTP access follows the ModelArk key, not client secret.\nRetain task_id/request_id. On an uncertain outcome, reconcile with gen_task_get;\nnever blindly repeat this mutation or create replacement work.",
+      "description": "Cancel a queued Seedance task or permanently delete a succeeded/failed/expired record.\n\nNeither operation is allowed for running or cancelled tasks. Get current status\nwith gen_task_get, obtain user authorization, and supply confirm=true. The\nexpected_status check before DELETE cannot prevent a provider-side race.\nCancelled tasks cannot resume. Save outputs before deletion: gen_task_get cannot\nretrieve a deleted record. HTTP access follows the ModelArk key, not client secret.\nRetain task_id/request_id. On an uncertain outcome, reconcile with gen_task_get;\nnever blindly repeat this mutation or create replacement work.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -3933,15 +3946,15 @@
               },
               "confirm": {
                 "const": true,
-                "default": true,
-                "description": "Must be true; defaults to true. Call only after the user authorizes cancellation or permanent deletion.",
+                "description": "Supply explicit boolean true after the user authorizes cancellation or permanent deletion.",
                 "type": "boolean"
               }
             },
             "required": [
               "task_id",
               "mode",
-              "expected_status"
+              "expected_status",
+              "confirm"
             ],
             "type": "object"
           }
