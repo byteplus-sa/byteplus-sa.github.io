@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SEED_DOCS_BASE: /seed-mcp
-      DOCS_REVISION: "69095bfd72c4f4def840909a3a3ed11d9b575061"
+      DOCS_REVISION: "10a5f5590a5aed0c8c1c430249663841c370cac1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
