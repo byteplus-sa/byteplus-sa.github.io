@@ -1,9 +1,9 @@
 # BytePlus SA documentation
 
-The organization Pages workflow serves the public Seed MCP documentation at the
-original `/seed-mcp/` paths. The [customer docs repository](https://github.com/byteplus-sa/seed-mcp-docs)
-owns editing, schemas and the primary website.
+The organization Pages site serves Seed MCP customer guides and tool schemas at
+[`/seed-mcp-docs/`](https://byteplus-sa.github.io/seed-mcp-docs/) and the legacy
+[`/seed-mcp/`](https://byteplus-sa.github.io/seed-mcp/) paths.
 
-To refresh compatibility paths, pin the tested public docs commit in
-`.github/workflows/mirror.yml` and dispatch the workflow from `main`. Check the
-original connection and tool reference URLs after publication.
+Maintain the guides in the private Seed MCP source repository. Its publication
+workflow builds both paths and updates the static files under `published/`.
+GitHub Pages deploys those files from this repository.

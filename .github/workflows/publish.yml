@@ -1,0 +1,59 @@
+name: Publish Seed MCP customer docs
+
+on:
+  push:
+    branches: [main]
+    paths: [published/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seed-mcp-docs-pages
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    if: github.repository == 'byteplus-sa/byteplus-sa.github.io' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Stage both customer docs bases
+        shell: bash
+        run: |
+          set -eu
+          diff -u <(printf '%s\n' seed-mcp seed-mcp-docs) <(find published -mindepth 1 -maxdepth 1 -exec basename {} \; | sort)
+          test -z "$(find published ! -type f ! -type d -print -quit)"
+          cmp published/seed-mcp/schemas/tools.json published/seed-mcp-docs/schemas/tools.json
+          mkdir _site
+          cp -R published/. _site/
+          touch _site/.nojekyll
+          sed "s/@PUBLICATION_REVISION@/$GITHUB_SHA/g" index.html > _site/index.html
+          for base in seed-mcp seed-mcp-docs; do
+            test -s "_site/$base/index.html"
+            test -s "_site/$base/sitemap-0.xml"
+            test -s "_site/$base/setup/install/index.html"
+            test -s "_site/$base/schemas/tools.json"
+            sed -i "s|</head>|<meta name=\"seed-mcp-pages-revision\" content=\"$GITHUB_SHA\"></head>|" "_site/$base/setup/install/index.html"
+            grep -q "seed-mcp-pages-revision" "_site/$base/setup/install/index.html"
+          done
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        with:
+          path: _site
+
+  deploy:
+    if: github.repository == 'byteplus-sa/byteplus-sa.github.io' && github.ref == 'refs/heads/main'
+    needs: stage
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
