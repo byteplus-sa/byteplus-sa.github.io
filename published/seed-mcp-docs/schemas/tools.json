@@ -144,8 +144,16 @@
                             }
                           ],
                           "default": null,
-                          "description": "Resolution a Draft task renders to when finalized; null without Draft support.",
+                          "description": "Default final resolution when omitted with draft_task_id. Null without Draft support.",
                           "title": "Draft Final Resolution"
+                        },
+                        "draft_final_resolutions": {
+                          "description": "Accepted resolutions for draft_task_id. Empty without Draft support.",
+                          "items": {
+                            "type": "string"
+                          },
+                          "title": "Draft Final Resolutions",
+                          "type": "array"
                         },
                         "supports_audio_only_input": {
                           "description": "Whether audio may be the only media input.",
@@ -177,6 +185,7 @@
                         "max_reference_videos",
                         "max_reference_audios",
                         "supports_draft",
+                        "draft_final_resolutions",
                         "supports_audio_only_input",
                         "task_types",
                         "output_formats"
@@ -2133,7 +2142,7 @@
     },
     {
       "name": "seedance_create_task",
-      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires X-ModelArk-Seedance-25-Endpoint for regular 2.5 or\nX-ModelArk-Seedance-25-Flash-Endpoint for Flash. The header declares the profile,\nnot verified endpoint lineage; there is no shared endpoint fallback.\nUse text/media, 2.5 reference/edit/extend, or regular 2.5 Draft preview then final.\nRegular 2.5 accepts 4K locally; verify provider support. Flash is 480p/720p, no Draft.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.",
+      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires X-ModelArk-Seedance-25-Endpoint for regular 2.5 or\nX-ModelArk-Seedance-25-Flash-Endpoint for Flash. The header declares the profile,\nnot verified endpoint lineage; there is no shared endpoint fallback.\nUse text/media, 2.5 reference/edit/extend, or regular 2.5 Draft preview then final.\nA regular 2.5 Draft renders at 480p. Promote it to 1080p (default) or 4k.\nFlash supports 480p/720p and has no Draft mode.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2395,7 +2404,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Resolution: server accepts all four for regular 2.5; verify provider 4K support. Flash only 480p/720p. Omitted: provider default, except Draft preview 480p/final 1080p. Per-model limits: ark_list_models."
+                "description": "Regular 2.5 accepts all four resolutions. Draft previews use 480p. With draft_task_id, choose 1080p (default) or 4k. Flash accepts 480p/720p. Ordinary generation uses the provider default when omitted."
               },
               "ratio": {
                 "anyOf": [
@@ -2559,6 +2568,13 @@
                 "anyOf": [
                   {
                     "minLength": 1,
+                    "not": {
+                      "enum": [
+                        ".",
+                        ".."
+                      ]
+                    },
+                    "pattern": "^[A-Za-z0-9._:-]{1,256}$",
                     "type": "string"
                   },
                   {
@@ -2566,7 +2582,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Draft step 2: succeeded Draft ID, at most 14 days old (7 if created before 2026-10-28 10:00 UTC+8), to render the final video. Omit prompt, media, duration, ratio, generate_audio and omni_reference_task_type (the provider reuses the Draft's); resolution must be omitted or the Draft final resolution. Requires variations=1."
+                "description": "Draft step 2: succeeded Draft ID, at most 14 days old (7 if created before 2026-10-28 10:00 UTC+8), to render the final video. Omit prompt, media, duration, ratio, generate_audio and omni_reference_task_type (the provider reuses the Draft's). Final resolution is 1080p by default or 4k on request. Requires variations=1."
               },
               "variations": {
                 "default": 1,
@@ -2824,6 +2840,13 @@
               "task_ids": {
                 "description": "1-50 Seedance provider task IDs returned by seedance_create_task. Duplicates are ignored.",
                 "items": {
+                  "not": {
+                    "enum": [
+                      ".",
+                      ".."
+                    ]
+                  },
+                  "pattern": "^[A-Za-z0-9._:-]{1,256}$",
                   "type": "string"
                 },
                 "maxItems": 50,
@@ -3776,6 +3799,13 @@
                 "anyOf": [
                   {
                     "items": {
+                      "not": {
+                        "enum": [
+                          ".",
+                          ".."
+                        ]
+                      },
+                      "pattern": "^[A-Za-z0-9._:-]{1,256}$",
                       "type": "string"
                     },
                     "maxItems": 100,
@@ -3924,6 +3954,13 @@
             "properties": {
               "task_id": {
                 "description": "Seedance generation task ID.",
+                "not": {
+                  "enum": [
+                    ".",
+                    ".."
+                  ]
+                },
+                "pattern": "^[A-Za-z0-9._:-]{1,256}$",
                 "type": "string"
               },
               "mode": {
@@ -5191,7 +5228,7 @@
     },
     {
       "name": "seed_tts_generate",
-      "description": "Speak exactly one of text or ssml with Seed TTS 3 and an authorized voice_id.\n\nRequires a Seed Speech key (HTTP: X-Seed-Speech-Api-Key; stdio: configured key).\nUse seed_audio_generate for full-scene audio. No dry run, variations or persist switch.\nWaits for complete audio (at most 30 MiB), not live streaming or a pollable task.\nHTTP returns one Base64-on-wire AudioContent at content[0], with audio metadata in\nstructuredContent; save that block. No download URL, hosted storage or recovery API.\nStdio always attempts persistence; inspect artifact for storage/export failures.\noutput_path/overwrite are stdio only. Alignment is optional, in seconds.\nErrors may be text-only: check isError first. Keep request IDs; session_id is not\nreplay. No automatic synthesis retries, including after timeout, lost delivery or\ncompleted synthesis whose persistence failed.",
+      "description": "Speak exactly one of text or ssml with Seed TTS 3 and an authorized voice_id.\n\nRequires a Seed Speech key (HTTP: X-Seed-Speech-Api-Key; stdio: configured key).\nUse seed_audio_generate for full-scene audio. No dry run, variations or persist switch.\nWaits for complete audio (at most 30 MiB), not live streaming or a pollable task.\nHTTP returns one Base64-on-wire AudioContent at content[0], with audio metadata in\nstructuredContent; save that block. No download URL, hosted storage or recovery API.\nTTS_DELIVERY_BUSY means this call did not dispatch. Wait for a pending delivery.\nStdio always attempts persistence; inspect artifact for storage/export failures.\noutput_path/overwrite are stdio only. Alignment is optional, in seconds.\nErrors may be text-only: check isError first. Keep request IDs; session_id is not\nreplay. No automatic synthesis retries, including after timeout, lost delivery or\ncompleted synthesis whose persistence failed.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
