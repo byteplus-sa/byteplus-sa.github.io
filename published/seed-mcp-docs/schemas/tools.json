@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "ark_list_models",
-      "description": "List configured models, limits and service enablement without provider calls.\n\nUse exact model_id values for generation. HTTP lists public capability profiles only;\nprivate endpoint IDs belong in request headers and never appear in discovery.\ncheck_connection=true checks header presence, not authorization or endpoint lineage.\nA create-tool model selects a profile and requires its matching endpoint header.\nDefault discovery is static and anonymous. The client secret is optional.\nSeed TTS is listed on HTTP, or on stdio with a speech key.\nSeed Audio scene generation appears in services, not models: use seed_audio_generate.\nkind filters models only. enabled means registered, not account access or valid keys.\nFor image/video preflight omit kind to check both; audio and stdio checks are rejected.",
+      "description": "List configured models, limits and service enablement without provider calls.\n\nUse exact model_id values where the tool accepts a model parameter. HTTP lists public capability profiles only;\nprivate endpoint IDs belong in request headers and never appear in discovery.\ncheck_connection=true checks header presence, not authorization or endpoint lineage.\nImage and video creation require matching endpoint headers. Seed Audio 1.5 has optional endpoint routing.\nDefault discovery is static and anonymous. The client secret is optional.\nSeed TTS is listed on HTTP, or on stdio with a speech key.\nFor Seed Audio 1.5 use seed_audio_15_generate with ModelArk. Seed Audio 1.0\nappears in services and uses seed_audio_generate with Seed Speech.\nkind filters models only. enabled means registered, not account access or valid keys.\nFor image/video preflight omit kind to check both; audio and stdio checks are rejected.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -25,7 +25,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Filter to video, image, or audio (Seed TTS). Omit to list all available kinds."
+                "description": "Filter to video, image, or audio (Seed Audio 1.5 and Seed TTS). Omit to list all available kinds."
               },
               "check_connection": {
                 "default": false,
@@ -49,7 +49,7 @@
               "description": "One configured model binding.",
               "properties": {
                 "model_id": {
-                  "description": "Public HTTP profile or configured stdio ID; pass as the tool's `model`.",
+                  "description": "Public HTTP profile or configured stdio ID. Use as `model` only where supported.",
                   "title": "Model Id",
                   "type": "string"
                 },
@@ -474,6 +474,13 @@
                     "title": "Authentication Verified",
                     "type": "boolean"
                   },
+                  "lineage_verified": {
+                    "const": false,
+                    "default": false,
+                    "description": "Always false: endpoint model/version is caller-declared, not verified.",
+                    "title": "Lineage Verified",
+                    "type": "boolean"
+                  },
                   "provider_calls_made": {
                     "const": false,
                     "default": false,
@@ -518,6 +525,11 @@
                           "title": "Configured",
                           "type": "boolean"
                         },
+                        "endpoint_header": {
+                          "description": "Private endpoint header name required for this profile.",
+                          "title": "Endpoint Header",
+                          "type": "string"
+                        },
                         "model_id": {
                           "anyOf": [
                             {
@@ -557,11 +569,6 @@
                           "default": null,
                           "description": "missing_endpoint when the required request header is absent.",
                           "title": "Issue"
-                        },
-                        "endpoint_header": {
-                          "description": "Private endpoint header name required for this profile.",
-                          "title": "Endpoint Header",
-                          "type": "string"
                         }
                       },
                       "required": [
@@ -575,13 +582,6 @@
                     },
                     "title": "Routes",
                     "type": "array"
-                  },
-                  "lineage_verified": {
-                    "const": false,
-                    "default": false,
-                    "description": "Always false: endpoint model/version is caller-declared, not verified.",
-                    "title": "Lineage Verified",
-                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5223,6 +5223,637 @@
           }
         },
         "title": "SeedAudioGenerateOutput",
+        "type": "object"
+      }
+    },
+    {
+      "name": "seed_audio_15_generate",
+      "description": "Generate audio, dub or translate a video, or separate stems in one ModelArk call.\n\nSupply prompt for text/reference generation and stem separation. Use only\ndubbing_video_url and dubbing_config as the source for translation or custom SRT.\nAll media references are public HTTPS URLs. Returns temporary links for tracks\nand any usable video/subtitles. Check omitted_fields for incomplete results.\nSave links and download before expiry.\nUse a ModelArk key. Optional X-ModelArk-Seed-Audio-15-Endpoint (HTTP) or\nSEED_AUDIO_15_ENDPOINT (stdio) selects a private inference endpoint.\nThis synchronous call can take several minutes. Do not poll its generation\nID or repeat an uncertain request. Keep request_id for provider support.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "prompt": {
+                "anyOf": [
+                  {
+                    "maxLength": 100000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Script and audio directions, or instructions for splitting stems. Omit for video translation."
+              },
+              "reference_audio_urls": {
+                "description": "Ordered HTTPS WAV/MP3 voice references, 2-30 seconds each, up to 15 MB each. Refer to them as @audio1, @audio2, and so on.",
+                "items": {
+                  "maxLength": 16384,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "reference_image_url": {
+                "anyOf": [
+                  {
+                    "maxLength": 16384,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "One HTTPS reference image for text-guided audio."
+              },
+              "reference_video_url": {
+                "anyOf": [
+                  {
+                    "maxLength": 16384,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "One HTTPS MP4/MOV reference video for text-guided audio, optionally with voice references."
+              },
+              "separate_audio_url": {
+                "anyOf": [
+                  {
+                    "maxLength": 16384,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "One HTTPS WAV/MP3 mix to split with prompt instructions, 2-360 seconds and up to 90 MB."
+              },
+              "dubbing_video_url": {
+                "anyOf": [
+                  {
+                    "maxLength": 16384,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "One HTTPS MP4/MOV video to translate or dub using dubbing_config."
+              },
+              "dubbing_config": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "target_language": {
+                        "description": "Target language code for the dubbed video.",
+                        "enum": [
+                          "zh",
+                          "en",
+                          "ja",
+                          "ko",
+                          "de",
+                          "fr",
+                          "pt-BR",
+                          "th",
+                          "id",
+                          "vi",
+                          "ms",
+                          "fil",
+                          "it",
+                          "ru",
+                          "nl",
+                          "pl",
+                          "tr",
+                          "sv",
+                          "es-ES",
+                          "es-MX",
+                          "ar",
+                          "pt-PT",
+                          "fi",
+                          "da",
+                          "no",
+                          "cs",
+                          "hu",
+                          "el",
+                          "ro",
+                          "hi"
+                        ],
+                        "type": "string"
+                      },
+                      "source_language": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "zh",
+                              "en"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Source language. Omit for automatic detection."
+                      },
+                      "glossaries": {
+                        "anyOf": [
+                          {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "source": {
+                                  "description": "Term in the source video language.",
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "target": {
+                                  "description": "Preferred target-language rendering.",
+                                  "minLength": 1,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "target"
+                              ],
+                              "type": "object"
+                            },
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Translation glossary. Mutually exclusive with custom_subtitle."
+                      },
+                      "custom_subtitle": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "format": {
+                                "const": "srt",
+                                "default": "srt",
+                                "description": "Target-language subtitle format.",
+                                "type": "string"
+                              },
+                              "url": {
+                                "description": "HTTPS URL for a UTF-8 SRT file with segments up to 15 seconds.",
+                                "maxLength": 16384,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "url"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Dub directly from the supplied target-language SRT."
+                      },
+                      "dialogue_enhancement": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "off",
+                              "low",
+                              "medium",
+                              "high"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Dialogue enhancement level. Provider default is off."
+                      }
+                    },
+                    "required": [
+                      "target_language"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Required with dubbing_video_url. Supports automatic translation or supplied SRT."
+              },
+              "output_format": {
+                "default": "wav",
+                "description": "Audio encoding. WAV is the default.",
+                "enum": [
+                  "wav",
+                  "mp3",
+                  "pcm",
+                  "ogg_opus"
+                ],
+                "type": "string"
+              },
+              "audio_config": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "sample_rate": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              8000,
+                              16000,
+                              24000,
+                              32000,
+                              44100,
+                              48000
+                            ],
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Output sample rate in Hz. Ogg Opus requires 48000."
+                      },
+                      "speech_rate": {
+                        "anyOf": [
+                          {
+                            "maximum": 100,
+                            "minimum": -50,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Speech speed adjustment in percent. Zero is neutral."
+                      },
+                      "loudness_rate": {
+                        "anyOf": [
+                          {
+                            "maximum": 100,
+                            "minimum": -50,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Loudness adjustment in percent. Zero is neutral."
+                      },
+                      "pitch_rate": {
+                        "anyOf": [
+                          {
+                            "maximum": 12,
+                            "minimum": -12,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Pitch adjustment from -12 to 12. Zero is neutral."
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Optional sample rate and generation controls."
+              },
+              "include": {
+                "description": "Optional video or subtitle results. Source subtitles require dubbing_video_url.",
+                "items": {
+                  "enum": [
+                    "video_url",
+                    "subtitles.srt",
+                    "subtitles.jsonl",
+                    "subtitles_source.srt",
+                    "subtitles_source.jsonl"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              }
+            },
+            "type": "object",
+            "description": "One Seed Audio 1.5 request."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "outputSchema": {
+        "properties": {
+          "id": {
+            "description": "Provider generation ID for diagnostics. Cannot be polled.",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "description": "Public Seed Audio 1.5 model ID.",
+            "title": "Model",
+            "type": "string"
+          },
+          "content": {
+            "properties": {
+              "audios": {
+                "description": "Usable audio tracks in provider order.",
+                "items": {
+                  "properties": {
+                    "url": {
+                      "description": "Temporary provider HTTPS link to the generated audio track.",
+                      "maxLength": 16384,
+                      "minLength": 1,
+                      "title": "Url",
+                      "type": "string"
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "Provider description of the track, if supplied.",
+                      "title": "Description"
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "Provider track label such as speaker, sfx, or bgm.",
+                      "title": "Type"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "title": "Audio15Track",
+                  "type": "object"
+                },
+                "title": "Audios",
+                "type": "array"
+              },
+              "video_url": {
+                "anyOf": [
+                  {
+                    "maxLength": 16384,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Temporary provider HTTPS link to rendered video, if returned.",
+                "title": "Video Url"
+              },
+              "subtitles": {
+                "description": "Generated or target-language subtitle files.",
+                "items": {
+                  "properties": {
+                    "url": {
+                      "description": "Temporary provider HTTPS link to the subtitle file.",
+                      "maxLength": 16384,
+                      "minLength": 1,
+                      "title": "Url",
+                      "type": "string"
+                    },
+                    "format": {
+                      "description": "Provider subtitle format.",
+                      "enum": [
+                        "srt",
+                        "jsonl"
+                      ],
+                      "title": "Format",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "format"
+                  ],
+                  "title": "Audio15Subtitle",
+                  "type": "object"
+                },
+                "title": "Subtitles",
+                "type": "array"
+              },
+              "subtitles_source": {
+                "description": "Source-language subtitle files from video translation.",
+                "items": {
+                  "properties": {
+                    "url": {
+                      "description": "Temporary provider HTTPS link to the subtitle file.",
+                      "maxLength": 16384,
+                      "minLength": 1,
+                      "title": "Url",
+                      "type": "string"
+                    },
+                    "format": {
+                      "description": "Provider subtitle format.",
+                      "enum": [
+                        "srt",
+                        "jsonl"
+                      ],
+                      "title": "Format",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "format"
+                  ],
+                  "title": "Audio15Subtitle",
+                  "type": "object"
+                },
+                "title": "Subtitles Source",
+                "type": "array"
+              }
+            },
+            "title": "Audio15Content",
+            "type": "object",
+            "description": "Temporary media links and track metadata."
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Provider request ID for support, when available.",
+            "title": "Request Id"
+          },
+          "output_format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "wav",
+                  "mp3",
+                  "pcm",
+                  "ogg_opus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Audio encoding when reported.",
+            "title": "Output Format"
+          },
+          "audio_config": {
+            "anyOf": [
+              {
+                "properties": {
+                  "sample_rate": {
+                    "anyOf": [
+                      {
+                        "exclusiveMinimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Output sample rate in Hz when reported.",
+                    "title": "Sample Rate"
+                  }
+                },
+                "title": "Audio15OutputConfig",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Provider audio settings when reported."
+          },
+          "created": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Provider creation time as Unix seconds, when reported.",
+            "title": "Created"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "properties": {
+                  "duration_ms": {
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Provider usage duration in milliseconds.",
+                    "title": "Duration Ms"
+                  },
+                  "final_duration_ms": {
+                    "anyOf": [
+                      {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Final audio duration in milliseconds as reported by the provider.",
+                    "title": "Final Duration Ms"
+                  }
+                },
+                "title": "Audio15Usage",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Provider usage durations when reported."
+          },
+          "omitted_fields": {
+            "description": "Response fields with missing or unusable data. A field may retain valid items.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Omitted Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "content"
+        ],
+        "title": "SeedAudio15GenerateOutput",
         "type": "object"
       }
     },
