@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "ark_list_models",
-      "description": "List configured models, limits and service enablement without provider calls.\n\nUse exact model_id values where the tool accepts a model parameter. HTTP lists public capability profiles only;\nprivate endpoint IDs belong in request headers and never appear in discovery.\ncheck_connection=true checks header presence, not authorization or endpoint lineage.\nImage and video creation require matching endpoint headers. Seed Audio 1.5 has optional endpoint routing.\nDefault discovery is static and anonymous. The client secret is optional.\nSeed TTS and ASR are listed on HTTP, or on stdio with a speech key.\nFor Seed Audio 1.5 use seed_audio_15_generate with ModelArk. Seed Audio 1.0\nappears in services and uses seed_audio_generate with Seed Speech.\nkind filters models only. enabled means registered, not account access or valid keys.\nFor image/video preflight omit kind to check both; audio and stdio checks are rejected.\nbilling_mode='agent_plan' lists three fixed Personal Plan visual profiles and aliases,\nnot Files or Audio. Its preflight checks dedicated key/secret presence and conflicts\nwithout endpoints. Generation enablement is separate from task recovery.",
+      "description": "List configured models, limits and service enablement without provider calls.\n\nUse exact model_id values where the tool accepts a model parameter. HTTP lists public capability profiles only;\nprivate endpoint IDs belong in request headers and never appear in discovery.\ncheck_connection=true checks header presence, not authorization or endpoint lineage.\nImage and video creation require matching endpoint headers. Seed Audio 1.5 has optional endpoint routing.\nDefault discovery is static and anonymous. The client secret is optional.\nSeed TTS and ASR are listed on HTTP, or on stdio with a speech key.\nFor Seed Audio 1.5 use seed_audio_15_generate with ModelArk. Seed Audio 1.0\nappears in services and uses seed_audio_generate with Seed Speech.\nkind filters models only. enabled means registered, not account access or valid keys.\nFor image/video preflight omit kind to check both; audio and stdio checks are rejected.\nConnection mode is inherited; agent_plan lists three Personal Plan visual profiles and aliases,\nnot Files or Audio. Its preflight checks the shared key/optional secret presence and conflicts\nwithout endpoints. Generation enablement is separate from task recovery.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -11,8 +11,7 @@
             "description": "Input model for ``ark_list_models``.",
             "properties": {
               "billing_mode": {
-                "default": "modelark",
-                "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                 "enum": [
                   "modelark",
                   "agent_plan"
@@ -713,12 +712,12 @@
                   "billing_mode": {
                     "const": "agent_plan",
                     "default": "agent_plan",
-                    "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                    "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                     "title": "Billing Mode",
                     "type": "string"
                   },
                   "configuration_valid": {
-                    "description": "Dedicated key and client secret present without visual conflicts.",
+                    "description": "Dedicated key present without visual conflicts. The client secret is optional.",
                     "title": "Configuration Valid",
                     "type": "boolean"
                   },
@@ -728,7 +727,7 @@
                     "type": "boolean"
                   },
                   "client_secret_present": {
-                    "description": "Whether the independent client secret is present.",
+                    "description": "Optional independent client secret present. False is valid: same-key callers share admission.",
                     "title": "Client Secret Present",
                     "type": "boolean"
                   },
@@ -738,11 +737,10 @@
                     "type": "boolean"
                   },
                   "issues": {
-                    "description": "Missing or conflicting configuration; no credential values.",
+                    "description": "Missing Plan key or visual conflicts; no credential values. An omitted client secret is valid.",
                     "items": {
                       "enum": [
                         "missing_agent_plan_key",
-                        "missing_client_secret",
                         "conflicting_visual_credentials"
                       ],
                       "type": "string"
@@ -1226,7 +1224,7 @@
                         "description": "Original visual route retained with durable and temporary artifacts.",
                         "properties": {
                           "billing_mode": {
-                            "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                            "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                             "enum": [
                               "modelark",
                               "agent_plan"
@@ -1682,7 +1680,7 @@
                                       "description": "Original visual route retained with durable and temporary artifacts.",
                                       "properties": {
                                         "billing_mode": {
-                                          "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                                          "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                                           "enum": [
                                             "modelark",
                                             "agent_plan"
@@ -2996,7 +2994,7 @@
                         "description": "Original visual route retained with durable and temporary artifacts.",
                         "properties": {
                           "billing_mode": {
-                            "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                            "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                             "enum": [
                               "modelark",
                               "agent_plan"
@@ -4821,7 +4819,7 @@
     },
     {
       "name": "seedream_generate_image",
-      "description": "Generate or edit images with Seedream 5.5; no OCR or layer decomposition.\n\nChoose profiles/limits with ark_list_models(kind='image'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires your private X-ModelArk-Seedream-55-Endpoint. The 5.5 profile\nis caller-declared, not verified lineage; there is no shared endpoint fallback.\nimages supplies references; point/bbox targets the first image. Transparent output\nrequires PNG; for 4K UHD use size='3840x2160', not '4K'.\ndry_run=true returns a redacted preview and built-in estimate, not provider validation.\nOtherwise waits for images: one call returns artifacts/item_errors; variations > 1\nreturns summary/generations. Inspect per-item errors even on MCP success.\nDownload temporary URLs before 24-hour expiry. HTTP requires persist=false; stdio\npersist=true requests storage and is required for output_path. Check artifact\npersistence_error/export_error and review images visually.\nErrors may be text-only: check isError first. Retain request IDs and never\nautomatically regenerate uncertain or already billed work after delivery failure.\nPersonal Plan requires billing_mode='agent_plan', its dedicated key and enabled\ngeneration gate, without endpoints. Only opaque HTTPS-reference generation is enabled;\nno point/bbox, seed, Base64 or 4K. Plan previews estimate AFP, not USD.",
+      "description": "Generate or edit images with Seedream 5.5; no OCR or layer decomposition.\n\nChoose profiles/limits with ark_list_models(kind='image'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires your private X-ModelArk-Seedream-55-Endpoint. The 5.5 profile\nis caller-declared, not verified lineage; there is no shared endpoint fallback.\nimages supplies references; point/bbox targets the first image. Transparent output\nrequires PNG; for 4K UHD use size='3840x2160', not '4K'.\ndry_run=true returns a redacted preview and built-in estimate, not provider validation.\nOtherwise waits for images: one call returns artifacts/item_errors; variations > 1\nreturns summary/generations. Inspect per-item errors even on MCP success.\nDownload temporary URLs before 24-hour expiry. HTTP requires persist=false; stdio\npersist=true requests storage and is required for output_path. Check artifact\npersistence_error/export_error and review images visually.\nErrors may be text-only: check isError first. Retain request IDs and never\nautomatically regenerate uncertain or already billed work after delivery failure.\nPersonal Plan inherits the connection mode and subscription key, with enabled\ngeneration gate, without endpoints. Only opaque HTTPS-reference generation is enabled;\nno point/bbox, seed, Base64 or 4K. Plan previews estimate AFP, not USD.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -4831,8 +4829,7 @@
             "description": "Input model for ``seedream_generate_image``.",
             "properties": {
               "billing_mode": {
-                "default": "modelark",
-                "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                 "enum": [
                   "modelark",
                   "agent_plan"
@@ -5199,7 +5196,7 @@
         "properties": {
           "billing_mode": {
             "default": "modelark",
-            "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+            "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
             "enum": [
               "modelark",
               "agent_plan"
@@ -5241,7 +5238,7 @@
                       "description": "Original visual route retained with durable and temporary artifacts.",
                       "properties": {
                         "billing_mode": {
-                          "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                          "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                           "enum": [
                             "modelark",
                             "agent_plan"
@@ -5681,7 +5678,7 @@
                                       "description": "Original visual route retained with durable and temporary artifacts.",
                                       "properties": {
                                         "billing_mode": {
-                                          "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                                          "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                                           "enum": [
                                             "modelark",
                                             "agent_plan"
@@ -6557,7 +6554,7 @@
     },
     {
       "name": "seedance_create_task",
-      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires X-ModelArk-Seedance-25-Endpoint for regular 2.5 or\nX-ModelArk-Seedance-25-Flash-Endpoint for Flash. The header declares the profile,\nnot verified endpoint lineage; there is no shared endpoint fallback.\nUse text/media, 2.5 reference/edit/extend, or regular 2.5 Draft preview then final.\nA regular 2.5 Draft renders at 480p. Promote it to 1080p (default) or 4k.\nFlash supports 480p/720p and has no Draft mode.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.\nPersonal Plan requires billing_mode='agent_plan', a dedicated Plan key and the\ngeneration gate, without endpoints. Resolution defaults to 720p; Draft, 4K,\nedit/extend and asset references are deferred. Retain mode with every task ID.",
+      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires X-ModelArk-Seedance-25-Endpoint for regular 2.5 or\nX-ModelArk-Seedance-25-Flash-Endpoint for Flash. The header declares the profile,\nnot verified endpoint lineage; there is no shared endpoint fallback.\nUse text/media, 2.5 reference/edit/extend, or regular 2.5 Draft preview then final.\nA regular 2.5 Draft renders at 480p. Promote it to 1080p (default) or 4k.\nFlash supports 480p/720p and has no Draft mode.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.\nPersonal Plan inherits the connection mode and subscription key, and requires the\ngeneration gate, without endpoints. Resolution defaults to 720p; Draft, 4K,\nedit/extend and asset references are deferred. Retain mode with every task ID.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -6566,8 +6563,7 @@
             "description": "Input model for ``seedance_create_task``.",
             "properties": {
               "billing_mode": {
-                "default": "modelark",
-                "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                 "enum": [
                   "modelark",
                   "agent_plan"
@@ -7050,7 +7046,7 @@
         "properties": {
           "billing_mode": {
             "default": "modelark",
-            "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+            "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
             "enum": [
               "modelark",
               "agent_plan"
@@ -7081,7 +7077,7 @@
               "properties": {
                 "billing_mode": {
                   "default": "modelark",
-                  "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                  "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                   "enum": [
                     "modelark",
                     "agent_plan"
@@ -7349,7 +7345,7 @@
     },
     {
       "name": "gen_task_get",
-      "description": "Poll 1-50 accepted Seedance task IDs; acceptance does not mean generation is complete.\n\nFor queued/running/unknown, wait recommended_poll_after_ms then poll again; never recreate\nto poll (it bills again). Check errors even when all_terminal=true: unresolved\nlookups are excluded. Terminal failed/cancelled/expired tasks are not successes.\nA provider list failure fails the call; read-only polling can be retried.\nHTTP uses provider-key authorization, no client-secret ownership filter, and\nrequires persist_output=false; download source URLs yourself before expiry (~24h).\nStdio supports persist_output=true on succeeded tasks; inspect each output's\npersistence/persistence_issue and artifact.export_error. Retry failed copies by\npolling the same IDs with persist_output=true, not recreating generation.\nUse the original billing_mode on every poll. Plan uses direct GET and remains\navailable with generation disabled; unknown URL expiry is null, never renewed by polling.",
+      "description": "Poll 1-50 accepted Seedance task IDs; acceptance does not mean generation is complete.\n\nFor queued/running/unknown, wait recommended_poll_after_ms then poll again; never recreate\nto poll (it bills again). Check errors even when all_terminal=true: unresolved\nlookups are excluded. Terminal failed/cancelled/expired tasks are not successes.\nA provider list failure fails the call; read-only polling can be retried.\nHTTP uses provider-key authorization, no client-secret ownership filter, and\nrequires persist_output=false; download source URLs yourself before expiry (~24h).\nStdio supports persist_output=true on succeeded tasks; inspect each output's\npersistence/persistence_issue and artifact.export_error. Retry failed copies by\npolling the same IDs with persist_output=true, not recreating generation.\nInherits the connection billing mode; use the original connection. Plan uses direct GET and remains\navailable with generation disabled; unknown URL expiry is null, never renewed by polling.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -7358,8 +7354,7 @@
             "description": "Input model for ``gen_task_get``.",
             "properties": {
               "billing_mode": {
-                "default": "modelark",
-                "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                 "enum": [
                   "modelark",
                   "agent_plan"
@@ -7420,7 +7415,7 @@
         "properties": {
           "billing_mode": {
             "default": "modelark",
-            "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+            "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
             "enum": [
               "modelark",
               "agent_plan"
@@ -7440,7 +7435,7 @@
                 },
                 "billing_mode": {
                   "default": "modelark",
-                  "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                  "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                   "enum": [
                     "modelark",
                     "agent_plan"
@@ -7524,7 +7519,7 @@
                                     "description": "Original visual route retained with durable and temporary artifacts.",
                                     "properties": {
                                       "billing_mode": {
-                                        "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                                        "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                                         "enum": [
                                           "modelark",
                                           "agent_plan"
@@ -8350,7 +8345,7 @@
     },
     {
       "name": "gen_task_list",
-      "description": "List your Seedance video generation tasks, newest first.\n\nOne page from the last 7 days, not a complete task history or completion check.\nFollow next_cursor until null, including empty/short pages; keep status, model,\ntask_ids and page_size unchanged. Results can change during pagination.\nUse gen_task_get for known IDs and outputs; an absent ID is not proof of deletion\nor failed submission. Reads can be retried without creating work.\nHTTP lists provider-key-authorized tasks without client-secret filtering or\nstored history. Trusted local stdio also lists provider-visible tasks.\nRetain billing_mode for all follow-ups. Plan recovery works with generation disabled.\nCursors are bound to mode and filters; restart without a cursor when changing either.",
+      "description": "List your Seedance video generation tasks, newest first.\n\nOne page from the last 7 days, not a complete task history or completion check.\nFollow next_cursor until null, including empty/short pages; keep status, model,\ntask_ids and page_size unchanged. Results can change during pagination.\nUse gen_task_get for known IDs and outputs; an absent ID is not proof of deletion\nor failed submission. Reads can be retried without creating work.\nHTTP lists provider-key-authorized tasks without client-secret filtering or\nstored history. Trusted local stdio also lists provider-visible tasks.\nInherits connection billing mode. Plan recovery works with generation disabled.\nCursors are bound to mode and filters; restart without a cursor when changing either.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -8359,8 +8354,7 @@
             "description": "Input model for ``gen_task_list``.",
             "properties": {
               "billing_mode": {
-                "default": "modelark",
-                "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                 "enum": [
                   "modelark",
                   "agent_plan"
@@ -8456,7 +8450,7 @@
         "properties": {
           "billing_mode": {
             "default": "modelark",
-            "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+            "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
             "enum": [
               "modelark",
               "agent_plan"
@@ -8471,7 +8465,7 @@
               "properties": {
                 "billing_mode": {
                   "default": "modelark",
-                  "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                  "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                   "enum": [
                     "modelark",
                     "agent_plan"
@@ -8589,7 +8583,7 @@
     },
     {
       "name": "gen_task_cancel_or_delete",
-      "description": "Cancel a queued Seedance task or permanently delete a succeeded/failed/expired record.\n\nNeither operation is allowed for running or cancelled tasks. Get current status\nwith gen_task_get, obtain user authorization, and supply confirm=true. The\nexpected_status check before DELETE cannot prevent a provider-side race.\nCancelled tasks cannot resume. Save outputs before deletion: gen_task_get cannot\nretrieve a deleted record. HTTP access follows the ModelArk key, not client secret.\nRetain task_id/request_id. On an uncertain outcome, reconcile with gen_task_get;\nnever blindly repeat this mutation or create replacement work.\nUse the original billing_mode. Plan recovery remains enabled when generation is\ndisabled and never retries an uncertain DELETE or switches billing routes.",
+      "description": "Cancel a queued Seedance task or permanently delete a succeeded/failed/expired record.\n\nNeither operation is allowed for running or cancelled tasks. Get current status\nwith gen_task_get, obtain user authorization, and supply confirm=true. The\nexpected_status check before DELETE cannot prevent a provider-side race.\nCancelled tasks cannot resume. Save outputs before deletion: gen_task_get cannot\nretrieve a deleted record. HTTP access follows the ModelArk key, not client secret.\nRetain task_id/request_id. On an uncertain outcome, reconcile with gen_task_get;\nnever blindly repeat this mutation or create replacement work.\nInherits connection billing mode; use the original connection. Plan recovery remains enabled when generation is\ndisabled and never retries an uncertain DELETE or switches billing routes.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -8598,8 +8592,7 @@
             "description": "Input model for ``gen_task_cancel_or_delete``.",
             "properties": {
               "billing_mode": {
-                "default": "modelark",
-                "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+                "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
                 "enum": [
                   "modelark",
                   "agent_plan"
@@ -8659,7 +8652,7 @@
         "properties": {
           "billing_mode": {
             "default": "modelark",
-            "description": "Billing route: modelark (Platform) or agent_plan (dedicated Personal Plan key). Reuse on all task follow-ups; no fallback.",
+            "description": "Billing route: modelark or agent_plan. Input omission inherits connection mode; conflicts rejected. No fallback.",
             "enum": [
               "modelark",
               "agent_plan"
