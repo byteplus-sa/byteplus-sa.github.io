@@ -120,6 +120,19 @@
                     {
                       "description": "Per-model limits for a Seedance video model.",
                       "properties": {
+                        "availability_note": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "Known provider availability caveat, independent of account entitlement.",
+                          "title": "Availability Note"
+                        },
                         "resolutions": {
                           "description": "Accepted resolution values.",
                           "items": {
@@ -6554,7 +6567,7 @@
     },
     {
       "name": "seedance_create_task",
-      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nHTTP also requires X-ModelArk-Seedance-25-Endpoint for regular 2.5 or\nX-ModelArk-Seedance-25-Flash-Endpoint for Flash. The header declares the profile,\nnot verified endpoint lineage; there is no shared endpoint fallback.\nUse text/media, 2.5 reference/edit/extend, or regular 2.5 Draft preview then final.\nA regular 2.5 Draft renders at 480p. Promote it to 1080p (default) or 4k.\nFlash supports 480p/720p and has no Draft mode.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.\nPersonal Plan inherits the connection mode and subscription key, and requires the\ngeneration gate, without endpoints. Resolution defaults to 720p; Draft, 4K,\nedit/extend and asset references are deferred. Retain mode with every task ID.",
+      "description": "Submit asynchronous Seedance video tasks; a returned task_id is accepted, not completed.\n\nChoose model/limits with ark_list_models(kind='video'). Requires a ModelArk key\n(HTTP: X-ModelArk-Api-Key; stdio: configured key), including dry runs.\nPlatform HTTP requires the selected model's private endpoint header, including dry runs:\nX-ModelArk-Seedance-25-Endpoint (default), X-ModelArk-Seedance-25-Flash-Endpoint,\nX-ModelArk-Seedance-26-Endpoint or X-ModelArk-Seedance-26-Flash-Endpoint.\nNo lineage verification or endpoint fallback. 2.6 Flash is a preview pending provider access.\nBoth 2.5 and 2.6 support reference/edit/extend. Only regular 2.5 supports\na 480p Draft preview then promotion to 1080p (default) or 4k.\ndry_run=true returns preview only; estimates are static, not provider quotes or\nentitlement checks. draft_task_id still requires a provider lookup.\nOtherwise inspect every tasks entry, retain all task_ids even alongside errors,\nthen poll gen_task_get after recommended_poll_after_ms. Never create to poll.\nErrors may be text-only: check isError and retain any task/request IDs.\nBoth transports reject non-null idempotency_key and offer no durable create replay.\nNever automatically resubmit uncertain work or repeat a partially accepted batch.\nPersonal Plan inherits the connection mode and subscription key, and requires the\ngeneration gate, without endpoints. Resolution defaults to 720p; Draft, 4K,\nedit/extend and asset references are deferred. Retain mode with every task ID.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -6601,7 +6614,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Video prompt (1-32,000 characters). Optional with media for a single task; variations > 1 needs prompt or variation_prompts. Omit for draft_task_id."
+                "description": "Video prompt (1-32,000 characters). Optional with media for one task. Omit for draft_task_id. For 2.6 use resolution, ratio and duration fields instead of prompt flags, including in variation_prompts."
               },
               "images": {
                 "anyOf": [
@@ -6684,7 +6697,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Reference images (regular 2.5: 30; Flash: 10; see ark_list_models). Each entry is a URL string, \"asset://<id>\", or {\"url\", \"role\"} with role first_frame, last_frame or reference_image (default)."
+                "description": "URLs, asset:// IDs or {url, role}. Shorthand defaults to reference_image. On 2.6 use one first_frame and optional last_frame without other media, or use references. See ark_list_models for limits."
               },
               "videos": {
                 "anyOf": [
@@ -6722,7 +6735,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Reference videos (regular 2.5: 10; Flash: 5). HTTPS/asset:// URL strings or {url, role}; role is reference_video. No Base64 videos."
+                "description": "Reference videos (regular 2.5/2.6: 10; Flash: 5). HTTPS/asset:// URL strings or {url, role}; role is reference_video. No Base64 videos."
               },
               "audios": {
                 "anyOf": [
@@ -6794,7 +6807,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Reference audio (regular 2.5: 10; Flash: 5). HTTPS/asset:// URL string or media object; role is reference_audio. 2.5 accepts audio alone; 2.0 needs image/video."
+                "description": "Reference audio (regular 2.5/2.6: 10; Flash: 5). HTTPS/asset:// URL string or media object; role is reference_audio. 2.0 and 2.6 Flash need an image or video with audio."
               },
               "model": {
                 "anyOf": [
@@ -6824,7 +6837,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Regular 2.5 accepts all four resolutions. Draft previews use 480p. With draft_task_id, choose 1080p (default) or 4k. Flash accepts 480p/720p. Ordinary Platform generation uses the provider default when omitted. Plan defaults to 720p and rejects 4K and Draft."
+                "description": "Platform 2.6 accepts 720p (default), 1080p and regular-only 4k. Regular 2.5 accepts all four resolutions. 2.5 Flash accepts 480p/720p. Draft previews use 480p. With draft_task_id choose 1080p (default) or 4k. Plan defaults to 720p and rejects 4K and Draft."
               },
               "ratio": {
                 "anyOf": [
@@ -6845,7 +6858,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Aspect ratio; 'adaptive' is the provider default. Seedance 2.5 edit, extend and first/last-frame requests require it omitted or 'adaptive'."
+                "description": "Aspect ratio; 'adaptive' is the provider default. Seedance 2.5/2.6 edit, extend and first/last-frame requests require it omitted or 'adaptive'."
               },
               "duration": {
                 "anyOf": [
@@ -6859,7 +6872,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Seconds: -1 for auto, or 4 up to the model maximum (2.0: 15, 2.5: 30). Task type 'edit' requires -1 or omitted."
+                "description": "Seconds: -1 for auto, or 4 up to the model maximum (2.0: 15, 2.5/2.6: 30). Task type 'edit' requires -1 or omitted."
               },
               "omni_reference_task_type": {
                 "anyOf": [
@@ -6877,7 +6890,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Seedance 2.5 task type: 'auto' (inferred, default), 'reference', 'edit' or 'extend'. 'edit' and 'extend' need a reference video and ratio omitted or 'adaptive'; 'edit' also needs duration omitted or -1. Write the prompt to match the type or the task fails with TaskTypeMismatch."
+                "description": "Seedance 2.5/2.6 task type: 'auto' (inferred, default), 'reference', 'edit' or 'extend'. 'edit' and 'extend' need a reference video and ratio omitted or 'adaptive'; 'edit' also needs duration omitted or -1. Write the prompt to match the type or the task fails with TaskTypeMismatch."
               },
               "output_format": {
                 "anyOf": [
@@ -6893,7 +6906,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Container (2.5 and Flash). 'mov' is H.264 4:4:4 with PCM audio for post-production; some players cannot play it."
+                "description": "2.5 and regular 2.6 accept mp4/mov, 2.6 Flash only mp4. 'mov' is H.264 4:4:4 with PCM audio for post-production; some players cannot play it."
               },
               "generate_audio": {
                 "anyOf": [
@@ -7207,7 +7220,7 @@
           },
           "failed": {
             "default": 0,
-            "description": "Number of entries with submission or bookkeeping errors. Accepted tasks with errors count in both submitted and failed, so these counts may overlap.",
+            "description": "Submission or bookkeeping errors. Accepted tasks with errors also count as submitted, so counts may overlap.",
             "title": "Failed",
             "type": "integer"
           },
@@ -7230,7 +7243,7 @@
                 "description": "What a dry run would have submitted.",
                 "properties": {
                   "requests": {
-                    "description": "Provider request bodies that would be sent, one per variation. HTTPS media URLs are reduced to scheme and host, inline Base64 data to its size, and asset:// references are kept. HTTP model values are public profiles, replaced by the private endpoint only at dispatch; lineage is not verified. Plan profiles become aliases at dispatch.",
+                    "description": "One body per variation. HTTPS URLs show scheme and host, Base64 shows size, and asset:// IDs remain. At dispatch, public profiles become private endpoints on Platform HTTP or aliases on Plan. Endpoint lineage is unverified.",
                     "items": {
                       "additionalProperties": {},
                       "type": "object"
@@ -7247,7 +7260,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "Static estimate in USD for all requests; not a provider quote. Does not account for video resolution or duration, including 4K. Null for Plan; see estimated_afp.",
+                    "description": "Built-in USD estimate for the batch. 2.6 assumes 16:9, 24 fps, 30 seconds for automatic duration and 30 seconds of input if video is present. Older families use flat estimates. Null for Plan, see estimated_afp.",
                     "title": "Estimated Cost Usd"
                   },
                   "estimated_afp": {
@@ -8056,7 +8069,7 @@
                             }
                           ],
                           "default": null,
-                          "description": "Provider task type hint echoed by Seedance 2.5: auto, reference, edit, or extend.",
+                          "description": "Provider task type hint echoed by Seedance 2.5/2.6: auto, reference, edit, or extend.",
                           "title": "Omni Reference Task Type"
                         },
                         "generate_audio": {

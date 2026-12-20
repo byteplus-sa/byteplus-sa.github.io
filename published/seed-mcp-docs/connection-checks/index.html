@@ -177,12 +177,16 @@ a setup check. See <a href="/seed-mcp-docs/calling-tools/#standard-file-asr">ASR
 <p>For Platform, follow <a href="/seed-mcp-docs/inference-endpoints/">Inference Endpoints</a> to create/select endpoints
 and configure model-specific headers. <code dir="auto">model</code> selects a public profile,
 not your private <code dir="auto">ep-*</code> ID; discovery never exposes endpoint IDs.
-Omit it for Seedream 5.5 or regular Seedance 2.5; Flash-only callers must explicitly
-select <code dir="auto">dreamina-seedance-2-5-flash-261115</code>.</p>
+Omit it for Seedream 5.5 or regular Seedance 2.5. Select 2.5 Flash, 2.6 or
+2.6 Flash explicitly using the dated public ID in the endpoint table.</p>
 <p>Send the matching endpoint header with your ModelArk key, including dry runs.
-There is no shared or previous-request fallback. Headers declare the intended
-model; they do not verify it. Draft promotion requires the original endpoint
-header, exactly matching the Draft’s model.</p>
+Check <code dir="auto">connection.routes</code> for your chosen <code dir="auto">model_id</code> and
+<code dir="auto">source="request_header"</code>. A valid configuration for another video model
+does not confirm that your selected model has an endpoint. Headers declare
+the intended model without verifying which model the endpoint serves.</p>
+<p>Only regular Seedance 2.5 on Platform supports Draft. Draft promotion requires
+the original endpoint header with the same endpoint ID. See
+<a href="/seed-mcp-docs/calling-tools/#choosing-a-video-model">Choosing a Video Model</a>.</p>
 <p>This check does not validate a generation request. Platform task polling,
 listing, cancellation and managed Files need your ModelArk key, not endpoint headers.</p>
 <p><span id="generate-a-client-snippet"></span></p>
