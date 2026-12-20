@@ -170,9 +170,11 @@ Keep keys and populated settings out of chat, screenshots, shared files and Git.
 <p><strong>No endpoint setting is needed for initial local setup or discovery.</strong>
 Local mode uses the package’s default public model IDs; generation still
 requires provider access to the selected model.</p>
-<p><strong>For Seedance 2.6 or 2.6 Flash</strong>, check that local discovery lists the
-model before using it. If it is missing, check your installed package version
-and model bindings. The <a href="/seed-mcp-docs/inference-endpoints/">hosted Platform connection</a>
+<p><strong>Seedance 2.6 and 2.6 Flash</strong> require
+<a href="https://pypi.org/project/byteplus-seed-mcp/0.6.0/">Seed MCP 0.6.0</a> or later.
+Check <code dir="auto">seed-mcp --version</code> and run <code dir="auto">ark_list_models</code> before generating.
+If a model is missing, check your client’s installation and model bindings.
+The <a href="/seed-mcp-docs/inference-endpoints/">hosted Platform connection</a>
 supports both profiles with the corresponding private endpoint.</p>
 <p>Use environment variables, not the remote guide’s endpoint headers.
 <strong>Custom endpoints and model bindings are Platform-only.</strong>
@@ -323,8 +325,7 @@ Use its own format and a 660-second tool timeout where supported.
 For example, native VS Code uses <code dir="auto">servers</code>, not <code dir="auto">mcpServers</code>.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="personal-agent-plan">Personal Agent Plan</h3><a class="sl-anchor-link" href="#personal-agent-plan"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore="">Section titled “Personal Agent Plan”</span></a></div>
 <p>Use <a href="/seed-mcp-docs/setup/local-agent-plan/">Local MCP Setup · Agent Plan</a> for subscription-funded
-images and video. That guide contains the availability note and Plan-specific
-settings. Do not use a Platform key for Plan.</p>
+images and video. Do not use a Platform key for Plan.</p>
 <p><span id="verify"></span></p>
 <div class="sl-heading-wrapper level-h2"><h2 id="4-verify-without-spending">4. Verify Without Spending</h2><a class="sl-anchor-link" href="#4-verify-without-spending"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore="">Section titled “4. Verify Without Spending”</span></a></div>
 <p>The client starts the server automatically. Enable <code dir="auto">seed-mcp</code> and ask
